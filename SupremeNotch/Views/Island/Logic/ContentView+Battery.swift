@@ -172,7 +172,7 @@ extension ContentView {
 
         showChargingPop = false
 
-        guard dynamicManager.currentModule != .music else { return }
+        guard displayedModule != .music else { return }
         guard status == .opened || status == .popping else { return }
 
         withAnimation(animation) {
@@ -241,7 +241,7 @@ extension ContentView {
             showChargingPop = false
             return
         }
-        guard dynamicManager.currentModule == .battery else { return }
+        guard displayedModule == .battery else { return }
         guard hasFinishedInitialAppear else { return }
         guard status == .closed else { return }
 

@@ -236,10 +236,10 @@ extension ContentView {
               activeAgentEvent == nil, !showChargingPop, !presentsLockIsland else { return }
 
         let canOpen: Bool
-        if settingsManager.showMusic && musicManager.hasNowPlayingContent {
+        if showsNowPlaying {
             canOpen = true
         } else {
-            canOpen = dynamicManager.currentModule == .battery && showsBaseIsland
+            canOpen = displayedModule == .battery && showsBaseIsland
         }
         guard canOpen else { return }
 
@@ -263,6 +263,10 @@ extension ContentView {
         }
 
         musicEndKeepsFullWidth = false
+
+        if !musicManager.isPlaying {
+            schedulePausedMusicTuck()
+        }
 
         guard status == .closed else { return }
         guard !showChargingPop else { return }
@@ -899,9 +903,8 @@ extension ContentView {
         }
 
         let canCollapseFromMusic =
-            dynamicManager.currentModule == .music &&
-            settingsManager.showMusic &&
-            musicManager.hasNowPlayingContent
+            displayedModule == .music &&
+            showsNowPlaying
 
         focusCollapseShowsMusic =
             canCollapseFromMusic &&
@@ -1073,9 +1076,8 @@ extension ContentView {
         }
 
         brightnessCollapseShowsMusic =
-            dynamicManager.currentModule == .music &&
-            settingsManager.showMusic &&
-            musicManager.hasNowPlayingContent
+            displayedModule == .music &&
+            showsNowPlaying
 
         withAnimation(.smooth(duration: collapseDuration, extraBounce: 0)) {
             status = .brightnessCollapse
@@ -1276,9 +1278,8 @@ extension ContentView {
         }
 
         volumeCollapseShowsMusic =
-            dynamicManager.currentModule == .music &&
-            settingsManager.showMusic &&
-            musicManager.hasNowPlayingContent
+            displayedModule == .music &&
+            showsNowPlaying
 
         withAnimation(.smooth(duration: collapseDuration, extraBounce: 0)) {
             status = .volumeCollapse

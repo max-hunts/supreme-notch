@@ -531,6 +531,13 @@ extension ContentView {
 
         if isPlaying {
             defer { lastMusicPauseDate = nil }
+            pausedMusicTuckTask?.cancel()
+            pausedMusicTuckTask = nil
+            if pausedMusicTucked {
+                withAnimation(animation) {
+                    pausedMusicTucked = false
+                }
+            }
 
             guard let lastMusicPauseDate else {
                 handleMusicAutoExpand(isPlaying: true)
@@ -544,6 +551,7 @@ extension ContentView {
         }
 
         lastMusicPauseDate = Date()
+        schedulePausedMusicTuck()
 
         guard status == .musicPreview else { return }
 
@@ -553,6 +561,24 @@ extension ContentView {
 
         withAnimation(animation) {
             status = .closed
+        }
+    }
+
+    /// Hands the closed notch back to the base island once a pause has lasted a moment,
+    /// so track changes and quick pauses do not flash the usage bars.
+    func schedulePausedMusicTuck() {
+        guard pausedMusicTuckTask == nil, !pausedMusicTucked else { return }
+        pausedMusicTuckTask = Task {
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+
+            await MainActor.run {
+                pausedMusicTuckTask = nil
+                guard !musicManager.isPlaying else { return }
+                withAnimation(animation) {
+                    pausedMusicTucked = true
+                }
+            }
         }
     }
 

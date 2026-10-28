@@ -11,7 +11,7 @@ import AppKit
 extension ContentView {
     @ViewBuilder
     private var nonAgentFallbackView: some View {
-        if settingsManager.showMusic && musicManager.hasNowPlayingContent {
+        if showsNowPlaying {
             musicContainer
         } else if showsBaseIsland {
             islandContainer
@@ -79,17 +79,17 @@ extension ContentView {
         guard status == .closed, activeAgentEvent == nil, !showChargingPop,
               !isAgentMusicTransitionActive else { return nil }
         guard let activity = liveActivityModel.activity else { return nil }
-        if usesMusicLayout || dynamicManager.currentModule == .music {
-            return settingsManager.showMusic && musicManager.hasNowPlayingContent ? activity : nil
+        if usesMusicLayout || displayedModule == .music {
+            return showsNowPlaying ? activity : nil
         }
-        return dynamicManager.currentModule == .battery && showsBaseIsland ? activity : nil
+        return displayedModule == .battery && showsBaseIsland ? activity : nil
     }
 
     /// The battery wings carry a title, so they widen more than the music badge needs.
     /// Capped so the island stays inside its 456 pt window.
     var liveActivityExtraWidth: CGFloat {
         guard closedLiveActivity != nil else { return 0 }
-        let wanted: CGFloat = dynamicManager.currentModule == .music || usesMusicLayout ? 40 : 100
+        let wanted: CGFloat = displayedModule == .music || usesMusicLayout ? 40 : 100
         let base = min(max(CGFloat(settingsManager.islandWidth), 280), 360)
         return max(0, min(wanted, 420 - base))
     }
@@ -219,7 +219,7 @@ extension ContentView {
     /// what the closed notch shows around it; otherwise the island would jump in width.
     var agentClosedUsesBatteryWing: Bool {
         showsBaseIsland && closedLiveActivity == nil && !showChargingPop
-            && !(settingsManager.showMusic && musicManager.hasNowPlayingContent)
+            && !(showsNowPlaying)
     }
 
     /// Shrink the closed island to the camera notch while the pointer is beside it.
@@ -232,9 +232,9 @@ extension ContentView {
     var showsExtrasPanel: Bool {
         guard selectedExtrasTab != nil else { return false }
         if usesMusicLayout {
-            return settingsManager.showMusic && musicManager.hasNowPlayingContent && activeAgentEvent == nil
+            return showsNowPlaying && activeAgentEvent == nil
         }
-        switch dynamicManager.currentModule {
+        switch displayedModule {
         case .battery:
             return true
         case .agent:
@@ -284,7 +284,7 @@ extension ContentView {
 
     /// TEMPORARY: the state that decides what the island shows, for IslandStateLog.
     var islandStateSnapshot: String {
-        "status=\(status) module=\(dynamicManager.currentModule) lock=\(lockScreenOverlayModel.state)"
+        "status=\(status) module=\(dynamicManager.currentModule) pausedTucked=\(tucksPausedMusic) lock=\(lockScreenOverlayModel.state)"
             + " lockIsland=\(presentsLockIsland) idle=\(usesIdleNotchSize) tucked=\(tucksWings)"
             + " sideWing=\(usesBatterySideWing) chargingPop=\(showChargingPop)"
             + " resolving=\(musicManager.isResolvingNowPlaying) nowPlaying=\(musicManager.hasNowPlayingContent)"
@@ -300,12 +300,11 @@ extension ContentView {
                 musicContainer
             } else if isStandaloneAgentPresentationActive {
                 agentContainer
-            } else if dynamicManager.currentModule == .agent,
+            } else if displayedModule == .agent,
                       agentEventManager.currentEvent == nil,
-                      settingsManager.showMusic,
-                      musicManager.hasNowPlayingContent {
+                      showsNowPlaying {
                 musicContainer
-            } else if dynamicManager.currentModule == .agent, hasActiveAgentEvent {
+            } else if displayedModule == .agent, hasActiveAgentEvent {
                 agentContainer
             } else if status == .focusCollapse ||
                 status == .focusPreview ||
@@ -317,12 +316,11 @@ extension ContentView {
                 status == .networkClosed ||
                 status == .networkPreview {
                 musicContainer
-            } else if settingsManager.showMusic &&
-                musicManager.hasNowPlayingContent &&
+            } else if showsNowPlaying &&
                 (musicStartUsesIdleWidth || !stagedMusicAutoOpenKey.isEmpty) {
                 musicContainer
             } else {
-                switch dynamicManager.currentModule {
+                switch displayedModule {
                 case .agent:
                     if hasActiveAgentEvent {
                         agentContainer
@@ -348,13 +346,28 @@ extension ContentView {
         return status
     }
 
+    /// A pause that has held for a moment hands the closed notch back to the base island
+    /// (usage bars, battery ring); opening the notch still shows the paused player.
+    var tucksPausedMusic: Bool {
+        pausedMusicTucked && status != .opened && status != .musicPreview
+    }
+
+    /// Whether the notch shows Now Playing, which it does not while paused music is tucked.
+    var showsNowPlaying: Bool {
+        settingsManager.showMusic && musicManager.hasNowPlayingContent && !tucksPausedMusic
+    }
+
+    /// The module the notch shows: the battery island while paused music is tucked.
+    var displayedModule: IslandModule {
+        dynamicManager.currentModule == .music && tucksPausedMusic ? .battery : dynamicManager.currentModule
+    }
+
     var usesMusicLayout: Bool {
-        if dynamicManager.currentModule == .music || isAgentMusicTransitionActive {
+        if displayedModule == .music || isAgentMusicTransitionActive {
             return true
         }
 
-        guard settingsManager.showMusic,
-              musicManager.hasNowPlayingContent else { return false }
+        guard showsNowPlaying else { return false }
 
         switch status {
         case .opened, .musicPreview, .agentCollapse, .agentPreview:
@@ -428,9 +441,9 @@ extension ContentView {
         guard !showChargingPop else { return false }
         guard !musicEndKeepsFullWidth else { return false }
         guard !musicStartUsesIdleWidth else { return true }
-        guard !(settingsManager.showMusic && musicManager.hasNowPlayingContent) else { return false }
+        guard !(showsNowPlaying) else { return false }
 
-        switch dynamicManager.currentModule {
+        switch displayedModule {
         case .none:
             return true
         case .agent:
@@ -449,9 +462,9 @@ extension ContentView {
         guard !showChargingPop else { return false }
         guard !musicEndKeepsFullWidth else { return false }
         guard !musicStartUsesIdleWidth else { return false }
-        guard !(settingsManager.showMusic && musicManager.hasNowPlayingContent) else { return false }
+        guard !(showsNowPlaying) else { return false }
 
-        switch dynamicManager.currentModule {
+        switch displayedModule {
         case .none, .agent:
             return true
         case .battery:

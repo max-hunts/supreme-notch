@@ -48,6 +48,8 @@ struct ContentView: View {
     @State var lastMusicAutoOpenKey: String = ""
     @State var stagedMusicAutoOpenKey: String = ""
     @State var lastMusicPauseDate: Date?
+    @State var pausedMusicTucked = false
+    @State var pausedMusicTuckTask: Task<Void, Never>?
     @State var previewAutoCloseKey: String = ""
     @State var focusReturnStatus: IslandStatus = .closed
     @State var focusCollapseShowsMusic = true
