@@ -5,7 +5,8 @@
 //  The closed island is wider than the camera notch, so its side "wings" cover menu bar
 //  items next to the notch (for example the screen recording stop button). This watcher
 //  reports when the pointer is in the menu bar strip beside the island, so the island can
-//  tuck its wings into the notch and let those items be seen and clicked.
+//  tuck its wings into the notch and let those items be seen and clicked. The wings stay
+//  tucked until the pointer leaves the menu bar, however far along it the pointer goes.
 //
 //  Mouse-move monitors need no privacy permission.
 //
@@ -25,7 +26,7 @@ final class MenuBarWingWatcher: ObservableObject {
 
     /// Extra margin outside the wings, so items right at the edge are revealed too.
     private let horizontalMargin: CGFloat = 24
-    /// How long the wings stay tucked after the pointer leaves the strip.
+    /// How long the wings stay tucked after the pointer leaves the menu bar.
     private let releaseDelay: Duration = .milliseconds(900)
 
     func configure(screen: NSScreen?, islandWidth: CGFloat) {
@@ -67,6 +68,8 @@ final class MenuBarWingWatcher: ObservableObject {
         let menuBarHeight = max(screen.safeAreaInsets.top, 24)
         let inTopStrip = mouse.y >= screen.frame.maxY - menuBarHeight - 1 && mouse.y <= screen.frame.maxY + 1
 
+        let onThisScreen = mouse.x >= screen.frame.minX && mouse.x <= screen.frame.maxX
+
         let notchMinX = leftArea.maxX
         let notchMaxX = rightArea.minX
         let halfIsland = islandWidth / 2
@@ -75,10 +78,11 @@ final class MenuBarWingWatcher: ObservableObject {
 
         let inLeftWing = mouse.x >= islandMinX && mouse.x < notchMinX
         let inRightWing = mouse.x > notchMaxX && mouse.x <= islandMaxX
-        // Once tucked, stay tucked while the pointer moves across the notch to the other side.
-        let overNotch = mouse.x >= notchMinX && mouse.x <= notchMaxX && isPointerBesideIsland
+        // Once tucked, stay tucked anywhere along this menu bar: across the notch to the other
+        // side, or away towards items further out. Growing back there would look like a hover.
+        let staysTucked = isPointerBesideIsland && onThisScreen
 
-        setInside(inTopStrip && (inLeftWing || inRightWing || overNotch))
+        setInside(inTopStrip && (inLeftWing || inRightWing || staysTucked))
     }
 
     private func setInside(_ inside: Bool) {
