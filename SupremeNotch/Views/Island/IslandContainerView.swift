@@ -82,6 +82,53 @@ extension View {
         frame(width: IslandCanvas.width)
             .animation(animation, value: width)
             .animation(animation, value: offset)
+            .preference(key: IslandSpanKey.self, value: IslandSpan(width: width, offset: offset))
+    }
+
+    /// Reports the pointer entering and leaving the visible island. `onHover` would report
+    /// the whole canvas-wide frame, so menu bar items well beside the island opened it.
+    func onIslandHover(perform action: @escaping (Bool) -> Void) -> some View {
+        modifier(IslandHoverModifier(action: action))
+    }
+}
+
+/// Where the visible island sits inside a canvas-wide frame.
+struct IslandSpan: Equatable {
+    let width: CGFloat
+    let offset: CGFloat
+
+    /// Room for the flared top corners, just outside the island's width.
+    static let margin: CGFloat = 8
+
+    func contains(x: CGFloat) -> Bool {
+        abs(x - IslandCanvas.width / 2 - offset) <= width / 2 + Self.margin
+    }
+}
+
+/// Set by islands on a canvas-wide frame. Nil for the ones whose frame already fits them.
+private struct IslandSpanKey: PreferenceKey {
+    static let defaultValue: IslandSpan? = nil
+
+    static func reduce(value: inout IslandSpan?, nextValue: () -> IslandSpan?) {
+        value = nextValue() ?? value
+    }
+}
+
+private struct IslandHoverModifier: ViewModifier {
+    let action: (Bool) -> Void
+    @State private var span: IslandSpan?
+
+    func body(content: Content) -> some View {
+        content
+            .onPreferenceChange(IslandSpanKey.self) { span = $0 }
+            .onContinuousHover { phase in
+                switch phase {
+                case .active(let location):
+                    action(span?.contains(x: location.x) ?? true)
+                case .ended:
+                    action(false)
+                }
+            }
     }
 }
 

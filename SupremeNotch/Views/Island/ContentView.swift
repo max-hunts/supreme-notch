@@ -136,7 +136,7 @@ struct ContentView: View {
                     .padding(.top, 0)
                     .zIndex(10)
                     .scaleEffect(hoverScale, anchor: .top)
-                    .onHover { hovering in
+                    .onIslandHover { hovering in
                         handleHover(hovering)
                     }
                     .onDrop(of: [.fileURL], isTargeted: $isShelfDropTargeted) { providers in
